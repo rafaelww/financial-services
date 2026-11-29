@@ -1,0 +1,4 @@
+# downloaded prices, FX and the live ledger; rebuilt by `python -m momentum_lab update`
+data/
+# charts, tables and report.md; rebuilt by every run
+output/
