@@ -1,0 +1,32 @@
+name: momentum-lab-tests
+
+# Offline unit tests for momentum-lab/ (no network, no market data).
+
+on:
+  pull_request:
+    paths:
+      - "momentum-lab/**"
+      - ".github/workflows/momentum-lab-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "momentum-lab/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: momentum-lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: momentum-lab/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
