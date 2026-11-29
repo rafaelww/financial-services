@@ -233,9 +233,9 @@ def plot_aftertax(table: pd.DataFrame, path: Path, title: str, subtitle: str) ->
     names = table.index.tolist()
     height = 0.42 * len(names) + 2.3
     fig, ax = plt.subplots(figsize=(11, height))
-    fig.subplots_adjust(left=0.2, right=0.96, top=1 - 1.25 / height, bottom=0.6 / height)
+    fig.subplots_adjust(left=0.2, right=0.96, top=1 - 1.5 / height, bottom=0.6 / height)
     fig.text(0.02, 0.98, title, fontsize=13, fontweight="bold", va="top")
-    fig.text(0.02, 0.98 - 0.33 / height, "\n".join(textwrap.wrap(subtitle, 150)), fontsize=8, color=INK_2,
+    fig.text(0.02, 0.98 - 0.33 / height, "\n".join(textwrap.wrap(subtitle, 165)), fontsize=8, color=INK_2,
              va="top", linespacing=1.45)
     ys = np.arange(len(names))[::-1]
     for y, name in zip(ys, names):

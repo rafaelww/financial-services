@@ -1,7 +1,7 @@
 """The steps behind the command line. Each one computes its tables and writes its outputs."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +27,19 @@ from .robustness import bootstrap, deflated_sharpe_table, percentile_of, random_
 from .universe import load_universe
 
 EW_NAME = "Equal-weight universe"
-ETF_PARTIAL_EXEMPTION = 0.30  # German Teilfreistellung for equity funds
+TAX_NOTES = {  # (strategies, benchmarks) as described under the after-tax chart
+    "dk": (
+        "27% on the first EUR {threshold:,.0f} of yearly share income (the DKK progression threshold) and 42% "
+        "above, average purchase price as cost basis, losses carried forward against gains and dividends, tax "
+        "paid at the turn of each year (today's Danish rules applied to the whole history)",
+        "held as an equity ETF, taxed every year on its change in value (lagerprincip)",
+    ),
+    "de": (
+        "{rate:.3%} on realised gains and dividends, EUR {allowance:,.0f} yearly allowance, share-loss pot "
+        "carried forward (today's German rules applied to the whole history)",
+        "held as a fund with 30% partial exemption, taxed on distributions and at exit",
+    ),
+}
 
 
 @dataclass
@@ -142,7 +154,7 @@ def step_backtest(run: Run, out: Path) -> pd.DataFrame:
 def step_aftertax(run: Run, out: Path) -> pd.DataFrame:
     """Lot-level accounts before and after tax, and their reconciliation to the fast engine."""
     cfg, panel = run.cfg, run.panel
-    no_tax = TaxConfig(rate=0.0, allowance=0.0)
+    no_tax = TaxConfig()
     initial, years = cfg.initial_capital, run.years
     rows = {}
 
@@ -159,7 +171,7 @@ def step_aftertax(run: Run, out: Path) -> pd.DataFrame:
             "cagr_aftertax": _cagr(post.liquidation_value, initial, years),
             "final_aftertax_eur": post.liquidation_value,
             "tax_paid_eur": float(post.tax_paid.sum()),
-            "exit_tax_eur": post.nav.iloc[-1] * (1 - cfg.cost) - post.liquidation_value,
+            "exit_tax_eur": post.exit_tax,
             "wealth_lost_to_tax": 1.0 - (post.liquidation_value - initial) / gain,
             "loss_pot_eur": post.loss_pot,
         }
@@ -168,21 +180,22 @@ def step_aftertax(run: Run, out: Path) -> pd.DataFrame:
         rows[st.name] = account_row(
             panel.px, panel.div, run.schedule, run.selections[st.name], cfg.tax, run.results[st.name].nav.iloc[-1]
         )
-    etf_tax = replace(cfg.tax, rate=cfg.tax.rate * (1.0 - ETF_PARTIAL_EXEMPTION))
+    etf_tax = cfg.tax.for_fund()
     for name in panel.bench:
         fast_final = run.benchmarks[name].iloc[-1] * (1.0 - cfg.cost)  # the account pays the entry fee
         rows[name] = account_row(panel.bench_px, panel.bench_div, run.schedule[:1], [[name]], etf_tax, fast_final)
     table = pd.DataFrame(rows).T
     table["tax_drag"] = table["cagr_pretax"] - table["cagr_aftertax"]
+    notes = TAX_NOTES.get(cfg.tax.regime, ("custom tax settings, see config", "same settings as a fund"))
+    strategy_note = notes[0].format(threshold=cfg.tax.threshold, rate=cfg.tax.rate, allowance=cfg.tax.allowance)
+    fund_note = notes[1]
     table.to_csv(out / "aftertax_stats.csv", index_label="series")
     plots.plot_aftertax(
         table,
         out / "aftertax.png",
         "After tax: what is left once every rebalance is a taxable event",
         f"EUR {initial:,.0f} invested {run.schedule[0].exec_date.date()}, CAGR to {panel.calendar[-1].date()} after "
-        f"selling everything. Strategies: {cfg.tax.rate:.3%} on realised gains and dividends, EUR "
-        f"{cfg.tax.allowance:,.0f} yearly allowance, share-loss pot carried forward (today's German rules applied to "
-        "the whole history). Benchmarks: held as a fund with 30% partial exemption, taxed on distributions and at exit.",
+        f"selling everything. Strategies: {strategy_note}. Benchmarks: {fund_note}.",
     )
     return table
 

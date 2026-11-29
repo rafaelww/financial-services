@@ -15,7 +15,7 @@ COMMANDS = {
     "universe": "re-scrape today's index members into universe/constituents.csv",
     "update": "download new sessions for every symbol and the FX rate",
     "backtest": "run the strategies, write statistics and the equity chart",
-    "aftertax": "lot-level accounts with German tax, reconciled to the backtest",
+    "aftertax": "lot-level accounts after tax (Danish rules by default), reconciled to the backtest",
     "robustness": "random portfolios, bootstrap intervals, deflated Sharpe ratio",
     "live": "current holdings, next trade list, ledger check",
     "nightly": "update, then every step, then report.md",

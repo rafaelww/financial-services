@@ -77,8 +77,12 @@ def test_config_defaults_and_toml_override(tmp_path):
     cfg = Config()
     assert [s.name for s in cfg.strategies][:2] == ["Intl Winners 10 (6M)", "Intl Winners 20 (6M)"]
     assert len(cfg.strategies) == 8 and cfg.cost == 0.001
+    assert cfg.tax.regime == "dk" and (cfg.tax.rate, cfg.tax.rate_high) == (0.27, 0.42)
     toml = tmp_path / "c.toml"
-    toml.write_text('cost_bps = 25\nsizes = [5]\ndata_dir = "/tmp/x"\n[tax]\nrate = 0.3\n')
+    toml.write_text('cost_bps = 25\nsizes = [5]\ndata_dir = "/tmp/x"\n[tax]\nthreshold_dkk = 158800\n')
     custom = Config.load(toml)
-    assert custom.cost == 0.0025 and custom.sizes == (5,) and custom.tax.rate == 0.3
-    assert custom.tax.allowance == 1000.0 and str(custom.data_dir) == "/tmp/x"
+    assert custom.cost == 0.0025 and custom.sizes == (5,) and str(custom.data_dir) == "/tmp/x"
+    assert custom.tax.regime == "dk" and custom.tax.threshold == 2 * cfg.tax.threshold  # married couple
+    toml.write_text('[tax]\nregime = "de"\nallowance = 2000\n')
+    german = Config.load(toml).tax
+    assert (german.rate, german.allowance, german.settle, german.basis) == (0.26375, 2000, "event", "fifo")

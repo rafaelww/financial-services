@@ -19,7 +19,7 @@ cd momentum-lab
 pip install -e ".[dev]"
 python -m momentum_lab nightly      # download, backtest, tax, robustness, live, report
 open output/report.md               # tables plus the four charts
-pytest                              # 49 offline tests
+pytest                              # 56 offline tests
 ```
 
 The first `nightly` downloads the full history (about a minute, 90 MB in `data/`). Later
@@ -44,8 +44,8 @@ sizes = [10, 20, 50]
 initial_capital = 50000
 
 [tax]
-rate = 0.26375
-allowance = 2000      # joint filers
+threshold_dkk = 158800    # Danish rules (the default) with a married couple's threshold
+# regime = "de"           # or German rules instead; allowance = 2000 for joint filers
 ```
 
 ## What is computed
@@ -76,16 +76,26 @@ That keeps out histories Yahoo back-filled with stale quotes. Each run lists the
 adjusted close (`final_raw_yahoo` in `backtest_stats.csv`).
 
 **After tax** (`aftertax.py`). A second, independent engine holds shares instead of
-multiplying return indices: it receives cash dividends, reinvests them net of tax, and sells
-FIFO lots. Before tax it must reproduce the fast engine, and the report prints the gap.
-The tax model is the German private-investor regime applied to the whole history as a
-what-if: 26.375% on realised gains and dividends, a EUR 1,000 yearly allowance, share
-losses offset only share gains and carry forward, tax settles at each event against the
-year-to-date position (so a later loss refunds tax paid earlier that year), fees are part
-of the cost basis. Not modelled: foreign withholding tax and its credit, church tax, the
-rules before 2009. Benchmarks are taxed as an equity fund (30% partial exemption) on
-distributions and at exit; the advance lump sum (Vorabpauschale) is ignored. Because the
-allowance is a fixed amount, results depend on `initial_capital` (default EUR 100,000).
+multiplying return indices: it receives cash dividends, reinvests them, and sells tax lots.
+Before tax it must reproduce the fast engine, and the report prints the gap. Two regimes are
+built in, each applying today's rules to the whole history as a what-if:
+
+| | Denmark (default, `regime = "dk"`) | Germany (`regime = "de"`) |
+|---|---|---|
+| Rate | 27% on the first DKK 79,400 of yearly share income (2026), 42% above; double threshold for a married couple | 26.375% flat (25% plus solidarity surcharge) |
+| Allowance | none | EUR 1,000 a year |
+| Cost basis | average purchase price (gennemsnitsmetoden) | FIFO |
+| Losses | carried forward, offset later gains and dividends on listed shares | carried forward, offset later share gains only |
+| Payment | nothing withheld on gains; the year's tax is paid at the turn of the year out of the portfolio | withheld at each sale and dividend, refunded within the year when a loss follows |
+| Benchmark fund | equity ETF taxed every year on its change in value (lagerprincip) | 30% partial exemption, taxed on distributions and at exit |
+
+The reported account value is always net of tax that is owed but not yet paid. Not modelled:
+foreign dividend withholding and its credit, church tax, earlier years' rates and
+thresholds, transfers between spouses, other share income using up the lower bracket, the
+Danish Aktiesparekonto (17%, capped deposits) and the German Vorabpauschale. The account
+runs in EUR; the Danish threshold is converted at the krone's central rate of 7.46038 per
+euro, to which it is pegged. Because brackets and allowances are fixed amounts, results
+depend on `initial_capital` (default EUR 100,000, about DKK 746,000).
 
 **Robustness** (`robustness.py`).
 
